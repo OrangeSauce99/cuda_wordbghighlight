@@ -1,21 +1,24 @@
 import os
+
 from cudatext import *
+import cudax_lib as appx
 
 
 CONFIG_FILE = os.path.join(app_path(APP_DIR_SETTINGS), 'plugins.ini')
 CONFIG_SECTION = 'wordbghighlight'
 
-DEFAULT_BG_COLOR = 0x00D6FF
-DEFAULT_FONT_COLOR = 0x000000
+DEFAULT_BG_COLOR = '#00d6ff'
+DEFAULT_FONT_COLOR = '#000000'
 
 
 def read_color(key, default):
-    value = ini_read(CONFIG_FILE, CONFIG_SECTION, key, hex(default))
+    value = ini_read(CONFIG_FILE, CONFIG_SECTION, key, default)
 
     try:
-        return int(str(value).strip(), 0)
-    except (TypeError, ValueError):
-        return default
+        return appx.html_color_to_int(value)
+    except Exception:
+        print('Word BGHighlight: invalid', key, 'color:', value)
+        return appx.html_color_to_int(default)
 
 
 class Command:
@@ -40,8 +43,18 @@ class Command:
         self.enable()
 
     def config(self):
-        ini_write(CONFIG_FILE, CONFIG_SECTION, 'color_bg', hex(self.bg_color))
-        ini_write(CONFIG_FILE, CONFIG_SECTION, 'color_font', hex(self.font_color))
+        ini_write(
+            CONFIG_FILE,
+            CONFIG_SECTION,
+            'color_bg',
+            appx.int_to_html_color(self.bg_color)
+        )
+        ini_write(
+            CONFIG_FILE,
+            CONFIG_SECTION,
+            'color_font',
+            appx.int_to_html_color(self.font_color)
+        )
         file_open(CONFIG_FILE)
 
     def enable(self):
@@ -125,7 +138,6 @@ class Command:
 
     def _build_find_options(self, state):
         search, case_sensitive, whole_words, regex_mode, in_selection = state
-
         options = ''
 
         if regex_mode:
