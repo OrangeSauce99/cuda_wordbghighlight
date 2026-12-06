@@ -3,12 +3,12 @@ title=Word BGHighlight
 desc=Highlights all occurrences of words or phrases entered in the Find bar with a solid
 background color
 type=cudatext-plugin
-subdir=cuda_word_BGHighlight
-homepage=https://github.com/OrangeSauce99/
+subdir=cuda_word_bghighlight
+homepage=https://github.com/OrangeSauce99/cuda_wordbghighlight
 
 [item1]
 section=events
-events=on_start2
+events=on_start2,on_state_findbar
 
 [item2]
 section=commands
