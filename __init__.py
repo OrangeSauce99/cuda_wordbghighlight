@@ -1,5 +1,23 @@
-from cudatext import *
+import os
 import re
+from cudatext import *
+
+
+PLUGIN_SECTION = 'wordbghighlight'
+fn_config = os.path.join(app_path(APP_DIR_SETTINGS), 'plugins.ini')
+
+DEFAULT_BG_COLOR = 0x00D6FF
+DEFAULT_FONT_COLOR = 0x000000
+
+
+def read_color(key, default):
+    value = ini_read(fn_config, PLUGIN_SECTION, key, hex(default))
+
+    try:
+        return int(str(value).strip(), 0)
+    except (TypeError, ValueError):
+        return default
+
 
 class Command:
 
@@ -12,9 +30,9 @@ class Command:
 
         self.timer_callback = self._poll_find
         self.startup_callback = self._enable_after_startup
-        #Color of Highlighted word/phrase can be changed here
-        self.bg_color = 0x00D6FF
-        self.font_color = 0x000000
+
+        self.bg_color = read_color('color_bg', DEFAULT_BG_COLOR)
+        self.font_color = read_color('color_font', DEFAULT_FONT_COLOR)
 
     def on_start2(self, ed_self):
         timer_proc(TIMER_START_ONE, self.startup_callback, 200)
@@ -37,12 +55,12 @@ class Command:
         msg_status('Word BGHighlight: ON')
 
     def clear(self):
-        """Remove this plugin's highlights from the active editor."""
         if self.editor is not None:
             self.editor.attr(
                 MARKERS_DELETE_BY_TAG,
                 tag=self.tag
             )
+            self.editor = None
 
     def toggle(self):
         if self.enabled:
@@ -55,7 +73,6 @@ class Command:
             self.enable()
 
     def on_state_findbar(self, ed_self, state, value):
-        """Respond to CudaText Find-bar show and hide notifications."""
         if state == 'hide':
             self.findbar_open = False
             self.clear()
@@ -70,7 +87,6 @@ class Command:
                 self._refresh_highlights(props, find_state)
 
     def _get_find_state(self):
-        """Read the visible Find field and its search options."""
         props = app_proc(PROC_GET_FINDER_PROP, '')
 
         if not isinstance(props, dict):
@@ -98,7 +114,6 @@ class Command:
         return props, state
 
     def _poll_find(self, tag='', info=''):
-        """Refresh highlights when the Find text or options change."""
         if not self.enabled or not self.findbar_open:
             return
 
@@ -111,8 +126,7 @@ class Command:
             self.last_find_state = state
             self._refresh_highlights(props, state)
 
-    def _refresh_highlights(self, ed_self=None, props=None, state=None):
-        """Replace this plugin's highlights with matches for the current query."""
+    def _refresh_highlights(self, props=None, state=None):
         if not self.enabled:
             return
 
@@ -124,10 +138,7 @@ class Command:
         if not self.findbar_open:
             return
 
-        if not isinstance(props, dict) or state is None:
-            return
-
-        if not state[0]:
+        if not isinstance(props, dict) or state is None or not state[0]:
             return
 
         search, case_sensitive, whole_words, regex_mode = state[:4]
@@ -144,13 +155,13 @@ class Command:
         except re.error:
             return
 
-        self.editor = ed_self if ed_self is not None else Editor(0)
-
-        if self.editor is None:
+        if ed is None:
             return
 
-        for y in range(self.editor.get_line_count()):
-            line = self.editor.get_text_line(y)
+        self.editor = ed
+
+        for y in range(ed.get_line_count()):
+            line = ed.get_text_line(y)
 
             for match in expression.finditer(line):
                 length = match.end() - match.start()
@@ -158,7 +169,7 @@ class Command:
                 if length <= 0:
                     continue
 
-                self.editor.attr(
+                ed.attr(
                     MARKERS_ADD,
                     tag=self.tag,
                     x=match.start(),
@@ -172,3 +183,5 @@ class Command:
                     border_up=0,
                     border_down=0
                 )
+
+
