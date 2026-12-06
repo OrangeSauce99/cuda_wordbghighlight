@@ -225,5 +225,3 @@ class Command:
         finally:
             if finder is not None:
                 finder_proc(finder, FINDER_FREE)
-
-
