@@ -1,109 +1,122 @@
+
 from cudatext import *
 import re
 
-
 class Command:
-    def __init__(self):
-        self._enabled = False
-        self._editor = None
-        self._tag = app_proc(PROC_GET_UNIQUE_TAG, '')
-        self._bg_color = 0x00D6FF
-        self._last_options = None
 
-    # ── helpers ──────────────────────────────────────────────────────────
+    def __init__(self):
+        self.enabled = False
+        self.editor = None
+        self.tag = app_proc(PROC_GET_UNIQUE_TAG, '')
+
+        # Highlight colors
+        self.bg_color = 0x00D6FF
+        self.font_color = 0x000000
 
     def clear(self):
-        if self._editor:
-            self._editor.attr(MARKERS_DELETE_BY_TAG, tag=self._tag)
-        self._last_options = None
+        """Remove this plugin's previous highlights."""
 
-    def update(self, ed):
-        if not self._enabled:
-            return
-
-        props = app_proc(PROC_GET_FINDER_PROP, '')
-        if not isinstance(props, dict):
-            self.clear()
-            return
-
-        search = props.get('find_d', '')          # ← _d suffix
-        if not search:
-            self.clear()
-            return
-
-        cs  = props.get('op_case_d', False)       # ← _d suffix
-        wd  = props.get('op_word_d', False)       # ← _d suffix
-        rex = props.get('op_regex_d', False)      # ← _d suffix
-
-        options = (search, cs, wd, rex)
-        if options == self._last_options:
-            return
-
-        self.clear()
-        self._editor = ed
-
-        pattern = search if rex else re.escape(search)
-        if wd:
-            pattern = r'(?<!\w)(?:' + pattern + r')(?!\w)'
-
-        try:
-            expr = re.compile(pattern, 0 if cs else re.IGNORECASE)
-        except re.error:
-            return
-
-        for y in range(ed.get_line_count()):
-            line = ed.get_text_line(y)
-            for m in expr.finditer(line):
-                x, length = m.start(), m.end() - m.start()
-                if length <= 0:
-                    continue
-                ed.attr(
-                    MARKERS_ADD,
-                    tag=self._tag,
-                    x=x, y=y, len=length,
-                    color_bg=self._bg_color,
-                    # no color_font  → keeps default font colour
-                    # no border_*   → no outline, solid fill only
-                )
-
-        self._last_options = options
-
-    # ── event handlers ───────────────────────────────────────────────────
-
-    def on_state_findbar(self, ed_self, state, value):
-        if state == 'show':
-            self._enabled = True
-            self._last_options = None
-            self.update(ed_self)
-        elif state == 'hide':
-            self.clear()
-            self._enabled = False
-
-    def on_caret_slow(self, ed_self):
-        """Fires after every caret move, including incremental-search
-        moves triggered by typing in the find bar."""
-        if self._enabled:
-            self._last_options = None
-            self.update(ed_self)
-
-    def on_change(self, ed):
-        if self._enabled:
-            self._last_options = None
-            self.update(ed)
-
-    # ── user command ─────────────────────────────────────────────────────
+        if self.editor is not None:
+            self.editor.attr(
+                MARKERS_DELETE_BY_TAG,
+                tag=self.tag
+            )
 
     def toggle(self):
-        self._enabled = not self._enabled
+        """Toggle background highlighting."""
 
-        if self._enabled:
-            app_proc(PROC_EVENTS_SUB,
-                     'cuda_find_bg;on_change,on_caret_slow,on_state_findbar;;')
-            self._last_options = None
-            self.update(ed)
-            msg_status('Find Background Highlight: ON')
-        else:
-            app_proc(PROC_EVENTS_UNSUB,
-                     'cuda_find_bg;on_change,on_caret_slow,on_state_findbar;;')
+        if self.enabled:
+            self.enabled = False
             self.clear()
-            msg_status('Find Background Highlight: OFF') 
+            msg_status('Word BGHighlight: OFF')
+
+        else:
+            self.enabled = True
+            self.highlight()
+
+    def highlight(self):
+        """Highlight all occurrences of the Find text."""
+
+        if not self.enabled:
+            return
+
+        # Get currently active editor.
+        ed = Editor(0)
+
+        if ed is None:
+            msg_status('No active editor')
+            return
+
+        # Clear previous highlights.
+        self.clear()
+
+        self.editor = ed
+
+        # Get Find bar properties.
+        props = app_proc(PROC_GET_FINDER_PROP, '')
+
+        if not isinstance(props, dict):
+            msg_status('Cannot read Find properties')
+            return
+
+        search = props.get('find', '')
+
+        if not search:
+            msg_status('Find field is empty')
+            return
+
+        # Find options.
+        case_sensitive = props.get('op_case', False)
+        whole_words = props.get('op_word', False)
+        regex_mode = props.get('op_regex', False)
+
+        # Build search expression.
+        pattern = search if regex_mode else re.escape(search)
+
+        if whole_words:
+            pattern = r'\b(?:' + pattern + r')\b'
+
+        flags = 0 if case_sensitive else re.IGNORECASE
+
+        try:
+            expression = re.compile(pattern, flags)
+
+        except re.error as error:
+            msg_status('Invalid regex: ' + str(error))
+            return
+
+        # Apply background attributes.
+        count = 0
+
+        for y in range(ed.get_line_count()):
+
+            line = ed.get_text_line(y)
+
+            for match in expression.finditer(line):
+
+                x = match.start()
+                length = match.end() - x
+
+                if length <= 0:
+                    continue
+
+                ed.attr(
+                    MARKERS_ADD,
+                    tag=self.tag,
+                    x=x,
+                    y=y,
+                    len=length,
+                    color_bg=self.bg_color,
+                    color_font=self.font_color,
+                    color_border=self.bg_color,
+                    border_left=0,
+                    border_right=0,
+                    border_up=0,
+                    border_down=0
+                )
+
+                count += 1
+
+        msg_status(
+            'Word BGHighlight: ON | Matches: ' + str(count)
+        )
