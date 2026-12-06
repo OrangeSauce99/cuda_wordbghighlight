@@ -7,6 +7,10 @@ subdir=cuda_word_BGHighlight
 homepage=https://github.com/OrangeSauce99/
 
 [item1]
+section=events
+events=on_start2
+
+[item2]
 section=commands
-caption=Word BGHighlight\Toggle Background Highlight
+caption=Word BGHighlight\Toggle
 method=toggle
