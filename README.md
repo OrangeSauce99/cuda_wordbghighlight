@@ -1,4 +1,4 @@
-## (Currently Not availible, will release in January 2027)
+## (Releasing on December 7, 2027)
 
 # Word BGHighlight
 **Word BGHighlight** is a plugin for [Cudatext](https://cudatext.github.io/). It highlights the background of the text which is searched/found through the Ctrl+F find feature in cudatext.
