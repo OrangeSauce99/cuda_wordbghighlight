@@ -1,5 +1,5 @@
 # Word BGHighlight
-Word BGHighlight is a simple python plugin for the text editor Cudatext. It highlights the background of the text which is searched/found through the Ctrl+F feature in cudatext.
+Word BGHighlight is a simple python plugin for Cudatext. It highlights the background of the text which is searched/found through the Ctrl+F feature in cudatext.
 
 ## How To Install?
 1. Open Cudatext, on the top bar, click "Plugins", then "Addons Manager" and then "Install..."
