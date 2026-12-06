@@ -39,6 +39,11 @@ class Command:
     def _enable_after_startup(self, tag='', info=''):
         self.enable()
 
+    def config(self):
+        ini_write(CONFIG_FILE, CONFIG_SECTION, 'color_bg', hex(self.bg_color))
+        ini_write(CONFIG_FILE, CONFIG_SECTION, 'color_font', hex(self.font_color))
+        file_open(CONFIG_FILE)
+
     def enable(self):
         if self.enabled:
             return
@@ -62,22 +67,6 @@ class Command:
             msg_status('Word BGHighlight: OFF')
         else:
             self.enable()
-
-    def config(self):
-        """Save the current colors and open the shared plugins.ini file."""
-        ini_write(
-            CONFIG_FILE,
-            CONFIG_SECTION,
-            'color_bg',
-            hex(self.bg_color)
-        )
-        ini_write(
-            CONFIG_FILE,
-            CONFIG_SECTION,
-            'color_font',
-            hex(self.font_color)
-        )
-        file_open(CONFIG_FILE)
 
     def clear(self):
         if self.editor is not None:
@@ -165,9 +154,7 @@ class Command:
             return
 
         search = state[0]
-        if not search:
-            return
-        if ed is None:
+        if not search or ed is None:
             return
 
         finder = None
@@ -198,8 +185,6 @@ class Command:
 
                 x_begin, y_begin, x_end, y_end = match
 
-                # MARKERS_ADD creates a marker on one line, so skip
-                # matches spanning multiple lines.
                 if y_begin != y_end:
                     continue
 
@@ -228,4 +213,5 @@ class Command:
         finally:
             if finder is not None:
                 finder_proc(finder, FINDER_FREE)
+
 
