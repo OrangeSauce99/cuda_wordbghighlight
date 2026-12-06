@@ -1,4 +1,4 @@
-## (Version 1 availible on December 7, 2026)
+## _**(Version 1 availible on December 7, 2026)**_
 
 # Cuda Word BGHighlight
 **Cuda Word BGHighlight** is a plugin for [Cudatext](https://cudatext.github.io/). It highlights the background of words typed in the find searchbar at the bottom.
