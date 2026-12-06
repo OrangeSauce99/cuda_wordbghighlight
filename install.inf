@@ -14,3 +14,9 @@ events=on_start2,on_state_findbar
 section=commands
 caption=Word BGHighlight\Toggle
 method=toggle
+
+[item3]
+section=commands
+caption=Word BG Highlight\Config
+method=config
+menu=o
