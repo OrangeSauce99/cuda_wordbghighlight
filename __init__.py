@@ -1,6 +1,5 @@
 from cudatext import *
 import re
-import time
 
 
 class Command:
@@ -10,26 +9,21 @@ class Command:
         self.editor = None
         self.tag = app_proc(PROC_GET_UNIQUE_TAG, '')
         self.last_find_state = None
-        self.pending_find_state = None
-        self.pending_find_time = 0
+        self.findbar_open = False
 
-        self.find_delay = 0.3
         self.timer_callback = self._poll_find
         self.startup_callback = self._enable_after_startup
-
+        #color of highlighted text can be changed here
         self.bg_color = 0x00D6FF
         self.font_color = 0x000000
 
     def on_start2(self, ed_self):
-        """Schedule automatic activation after the UI starts."""
         timer_proc(TIMER_START_ONE, self.startup_callback, 200)
 
     def _enable_after_startup(self, tag='', info=''):
-        """Enable the plugin once CudaText has finished starting."""
         self.enable()
 
     def enable(self):
-        """Enable highlighting and start watching the Find bar."""
         if self.enabled:
             return
 
@@ -37,14 +31,13 @@ class Command:
         props, state = self._get_find_state()
         self.last_find_state = state
 
-        self._refresh_highlights(props, state)
-        self._find_match(props, state)
+        if self.findbar_open:
+            self._refresh_highlights(props, state)
 
         timer_proc(TIMER_START, self.timer_callback, 150)
         msg_status('Word BGHighlight: ON')
 
     def clear(self):
-        """Remove this plugin's previous highlights."""
         if self.editor is not None:
             self.editor.attr(
                 MARKERS_DELETE_BY_TAG,
@@ -52,40 +45,71 @@ class Command:
             )
 
     def toggle(self):
-        """Toggle the plugin off or on."""
         if self.enabled:
             self.enabled = False
             timer_proc(TIMER_STOP, self.timer_callback, 0)
             self.clear()
             self.last_find_state = None
-            self.pending_find_state = None
             msg_status('Word BGHighlight: OFF')
         else:
             self.enable()
 
+    def on_state_findbar(self, ed_self, state, value):
+        """Handle Find-bar open and close events."""
+        event = (str(state) + ' ' + str(value)).lower()
+
+        if any(word in event for word in (
+            'hide',
+            'hidden',
+            'close',
+            'closed'
+        ):
+            self.findbar_open = False
+            self.clear()
+            return
+
+        if any(word in event for word in (
+            'show',
+            'shown',
+            'open',
+            'opened'
+        ):
+            self.findbar_open = True
+
+            if self.enabled:
+                props, find_state = self._get_find_state()
+                self.last_find_state = find_state
+                self._refresh_highlights(props, find_state)
+
     def _get_find_state(self):
-        """Read Find settings and create a value for change detection."""
         props = app_proc(PROC_GET_FINDER_PROP, '')
 
         if not isinstance(props, dict):
             return None, None
 
+        search = props.get('find_d')
+
+        if search is None:
+            search = props.get('find', '')
+
+        if not isinstance(search, str):
+            search = ''
+
         state = (
-            props.get('find', ''),
-            props.get('op_case', False),
-            props.get('op_word', False),
-            props.get('op_regex', False),
-            props.get('op_insel', False),
-            props.get('op_wrap', False),
-            props.get('op_back', False),
-            props.get('op_fromcaret', False)
+            search,
+            bool(props.get('op_case_d', props.get('op_case', False))),
+            bool(props.get('op_word_d', props.get('op_word', False))),
+            bool(props.get('op_regex_d', props.get('op_regex', False))),
+            bool(props.get('op_insel_d', props.get('op_insel', False))),
+            bool(props.get('op_wrap_d', props.get('op_wrap', False))),
+            bool(props.get('op_back', False)),
+            bool(props.get('op_fromcaret', False))
         )
 
         return props, state
 
     def _poll_find(self, tag='', info=''):
-        """Refresh highlights and find the query after typing stops."""
-        if not self.enabled:
+        if not self.enabled or not self.findbar_open:
             return
 
         props, state = self._get_find_state()
@@ -95,103 +119,9 @@ class Command:
 
         if state != self.last_find_state:
             self.last_find_state = state
-            self.pending_find_state = state
-            self.pending_find_time = time.monotonic()
             self._refresh_highlights(props, state)
-            return
-
-        if (
-            self.pending_find_state == state
-            and time.monotonic() - self.pending_find_time >= self.find_delay
-        ):
-            self.pending_find_state = None
-            self._find_match(props, state)
-
-    def _build_find_options(self, state):
-        """Convert Find-bar options to the Finder API option string."""
-        (
-            search,
-            case_sensitive,
-            whole_words,
-            regex_mode,
-            in_selection,
-            wrap,
-            backward,
-            from_caret
-        ) = state
-
-        options = ''
-
-        if regex_mode:
-            options += 'r'
-        if case_sensitive:
-            options += 'c'
-        if whole_words:
-            options += 'w'
-        if in_selection:
-            options += 's'
-        if wrap:
-            options += 'a'
-        if backward:
-            options += 'b'
-        if from_caret:
-            options += 'f'
-
-        return options
-
-    def _find_match(self, props, state):
-        """Move the caret to the next match for the current query."""
-        if not self.enabled or not isinstance(props, dict) or state is None:
-            return
-
-        search = state[0]
-
-        if not search:
-            return
-
-        pattern = search if state[3] else re.escape(search)
-
-        if state[2]:
-            pattern = r'\b(?:' + pattern + r')\b'
-
-        flags = 0 if state[1] else re.IGNORECASE
-
-        try:
-            re.compile(pattern, flags)
-        except re.error:
-            return
-
-        ed = Editor(0)
-
-        if ed is None:
-            return
-
-        finder = None
-
-        try:
-            finder = finder_proc(0, FINDER_CREATE)
-
-            if finder is None:
-                return
-
-            finder_proc(finder, FINDER_SET_ED, ed.h)
-            finder_proc(finder, FINDER_SET_FINDTEXT, search)
-            finder_proc(
-                finder,
-                FINDER_SET_OPT,
-                self._build_find_options(state)
-            )
-            finder_proc(finder, FINDER_FIND, setcaret=True)
-
-        except Exception as error:
-            print('Word BGHighlight: automatic Find failed:', error)
-
-        finally:
-            if finder is not None:
-                finder_proc(finder, FINDER_FREE)
 
     def _refresh_highlights(self, props=None, state=None):
-        """Clear old highlights and apply them for the current query."""
         if not self.enabled:
             return
 
@@ -200,13 +130,15 @@ class Command:
 
         self.clear()
 
-        if not isinstance(props, dict) or state is None:
+        if (
+            not self.findbar_open
+            or not isinstance(props, dict)
+            or state is None
+            or not state[0]
+        ):
             return
 
         search, case_sensitive, whole_words, regex_mode = state[:4]
-
-        if not search:
-            return
 
         ed = Editor(0)
 
