@@ -1,7 +1,7 @@
 ## (Releasing on December 7, 2026)
 
 # Word BGHighlight
-**Word BGHighlight** is a plugin for [Cudatext](https://cudatext.github.io/). It highlights the background of the text which is searched/found through the Ctrl+F find feature in cudatext.
+**Word BGHighlight** is a plugin for [Cudatext](https://cudatext.github.io/). It highlights the background of words typed in the find searchbar at the bottom.
 
 ## How To Install?
 1. Open Cudatext, on the top bar, click "Plugins", then "Addons Manager" and then "Install..."
