@@ -1,0 +1,9 @@
+[info]
+title=Word BGHighlight
+desc=Highlights the background of the common text typed in the search find feature in cudatext
+type=cudatext-plugin
+subdir=cuda_word_BGHighlight
+homepage=https://github.com/OrangeSauce99/
+
+[item1]
+section=events
