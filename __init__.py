@@ -1,7 +1,6 @@
 from cudatext import *
 import re
 
-
 class Command:
 
     def __init__(self):
@@ -13,7 +12,7 @@ class Command:
 
         self.timer_callback = self._poll_find
         self.startup_callback = self._enable_after_startup
-        #color of highlighted text can be changed here:
+        #Color of Highlighted word/phrase can be changed here
         self.bg_color = 0x00D6FF
         self.font_color = 0x000000
 
@@ -38,7 +37,7 @@ class Command:
         msg_status('Word BGHighlight: ON')
 
     def clear(self):
-        """Remove this plugin's highlights from the editor it marked."""
+        """Remove this plugin's highlights from the active editor."""
         if self.editor is not None:
             self.editor.attr(
                 MARKERS_DELETE_BY_TAG,
@@ -77,8 +76,6 @@ class Command:
         if not isinstance(props, dict):
             return None, None
 
-        # find_d is the text shown in the Find bar. The engine's "find"
-        # value may retain an earlier search after the visible field is empty.
         search = props.get('find_d')
 
         if search is None:
@@ -114,7 +111,7 @@ class Command:
             self.last_find_state = state
             self._refresh_highlights(props, state)
 
-    def _refresh_highlights(self, props=None, state=None):
+    def _refresh_highlights(self, ed_self=None, props=None, state=None):
         """Replace this plugin's highlights with matches for the current query."""
         if not self.enabled:
             return
@@ -122,7 +119,6 @@ class Command:
         if props is None or state is None:
             props, state = self._get_find_state()
 
-        # Clear first so empty text or an invalid regex removes old highlights.
         self.clear()
 
         if not self.findbar_open:
@@ -136,33 +132,25 @@ class Command:
 
         search, case_sensitive, whole_words, regex_mode = state[:4]
 
-        ed = Editor(0)
-
-        if ed is None:
-            return
-
-        self.editor = ed
-
-        if regex_mode:
-            pattern = search
-        else:
-            pattern = re.escape(search)
+        pattern = search if regex_mode else re.escape(search)
 
         if whole_words:
             pattern = r'\b(?:' + pattern + r')\b'
 
-        if case_sensitive:
-            flags = 0
-        else:
-            flags = re.IGNORECASE
+        flags = 0 if case_sensitive else re.IGNORECASE
 
         try:
             expression = re.compile(pattern, flags)
         except re.error:
             return
 
-        for y in range(ed.get_line_count()):
-            line = ed.get_text_line(y)
+        self.editor = ed_self if ed_self is not None else Editor(0)
+
+        if self.editor is None:
+            return
+
+        for y in range(self.editor.get_line_count()):
+            line = self.editor.get_text_line(y)
 
             for match in expression.finditer(line):
                 length = match.end() - match.start()
@@ -170,7 +158,7 @@ class Command:
                 if length <= 0:
                     continue
 
-                ed.attr(
+                self.editor.attr(
                     MARKERS_ADD,
                     tag=self.tag,
                     x=match.start(),
@@ -184,8 +172,3 @@ class Command:
                     border_up=0,
                     border_down=0
                 )
-
-
-
-
-
