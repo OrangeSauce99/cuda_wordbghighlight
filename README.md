@@ -1,4 +1,4 @@
-## (Currently Not availible, will release on December 8, 2026)
+## (Currently Not availible, will release in January 2027)
 
 # Word BGHighlight
 Word BGHighlight is a simple python plugin for Cudatext. It highlights the background of the text which is searched/found through the Ctrl+F feature in cudatext.
