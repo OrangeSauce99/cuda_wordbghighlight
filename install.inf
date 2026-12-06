@@ -1,9 +1,12 @@
 [info]
 title=Word BGHighlight
-desc=Highlights the background of the common text typed in the search find feature in cudatext
+desc=Highlights all occurrences of words or phrases entered in the Find bar with a solid
+background color
 type=cudatext-plugin
 subdir=cuda_word_BGHighlight
 homepage=https://github.com/OrangeSauce99/
 
 [item1]
-section=events
+section=commands
+caption=Word BGHighlight\Toggle Background Highlight
+method=toggle
